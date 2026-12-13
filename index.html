@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="fr" data-theme="day">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1f3a">
+  <meta name="description" content="Préparez vos sorties vélo : parcours GPX, météo kilomètre par kilomètre, carte, points d’eau et services, suivi GPS. Accès libre, sans compte.">
+  <title>MétéoTrace CCNAY 2.1</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MétéoTrace">
+  <link rel="stylesheet" href="./vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="./icons/icon-192.png" alt="" class="brand-icon" width="44" height="44">
+      <div>
+        <h1>MétéoTrace <span class="brand-version">2.1</span></h1>
+        <p>Le compagnon météo des cyclotouristes</p>
+      </div>
+    </div>
+    <nav class="top-tabs" aria-label="Navigation principale (ordinateur)">
+      <button type="button" class="tab-btn is-active" data-view="prep">Préparer</button>
+      <button type="button" class="tab-btn" data-view="weather">Météo</button>
+      <button type="button" class="tab-btn" data-view="map">Carte</button>
+      <button type="button" class="tab-btn" data-view="gps">GPS</button>
+    </nav>
+    <div class="topbar-actions">
+      <button id="themeToggle" class="icon-btn" type="button" aria-label="Activer le mode nuit" aria-pressed="false"><span aria-hidden="true">☾</span></button>
+      <button id="installBtn" class="pill-btn" type="button" hidden>Installer</button>
+    </div>
+  </header>
+
+  <div id="appStatus" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <main class="views">
+    <!-- ============ PRÉPARER ============ -->
+    <section id="view-prep" class="view is-active" aria-label="Préparer ma sortie">
+      <div class="hero">
+        <span class="kicker">Préparer ma sortie</span>
+        <h2>Où et quand roulez-vous&nbsp;?</h2>
+        <p>Importez votre trace GPX : MétéoTrace calcule la météo au moment où vous passerez à chaque endroit, et repère l’eau et les services le long du parcours.</p>
+      </div>
+
+      <form id="mtForm" class="card form-card" novalidate>
+        <label class="dropzone" id="dropzone">
+          <input id="gpxInput" type="file" accept=".gpx,application/gpx+xml,application/octet-stream">
+          <span class="dz-icon" aria-hidden="true">⤒</span>
+          <span class="dz-title" id="dzTitle">Choisir un fichier GPX</span>
+          <span class="dz-sub" id="dzSub">ou glissez-le ici · Strava, Komoot, Openrunner, Garmin…</span>
+        </label>
+
+        <fieldset class="field">
+          <legend>Pratique</legend>
+          <div class="segmented" id="practiceGroup" role="radiogroup">
+            <label><input type="radio" name="practice" value="cyclotouriste" checked><span>🚲 Cyclo</span></label>
+            <label><input type="radio" name="practice" value="cyclosportive"><span>🏁 Sportive</span></label>
+            <label><input type="radio" name="practice" value="brm"><span>🌙 BRM</span></label>
+            <label><input type="radio" name="practice" value="gravel"><span>🪨 Gravel</span></label>
+            <label><input type="radio" name="practice" value="pedestre"><span>🥾 À pied</span></label>
+          </div>
+        </fieldset>
+
+        <div class="grid-3">
+          <label class="field">
+            <span>Allure moyenne</span>
+            <select id="speedSelect"></select>
+          </label>
+          <label class="field">
+            <span>Date</span>
+            <input id="dateInput" type="date" required>
+          </label>
+          <label class="field">
+            <span>Heure de départ</span>
+            <input id="timeInput" type="time" value="09:00" required>
+          </label>
+        </div>
+        <label id="customSpeedWrap" class="field" hidden>
+          <span>Vitesse personnalisée (km/h)</span>
+          <input id="customSpeedInput" type="number" inputmode="decimal" step="0.5" min="1" max="60" value="23">
+        </label>
+
+        <button type="submit" class="btn-primary" id="submitBtn">Calculer la météo du parcours</button>
+        <p class="hint">Prévisions horaires disponibles pour aujourd’hui et les 15 jours suivants (Open-Meteo).</p>
+      </form>
+
+      <details class="card help-box" id="installHelp">
+        <summary>Installer l’application sur mon téléphone</summary>
+        <p><strong>Android (Chrome) :</strong> touchez le bouton <em>Installer</em> en haut de l’écran, ou le menu <strong>⋮</strong> puis <strong>Installer l’application</strong> / <strong>Ajouter à l’écran d’accueil</strong>.</p>
+        <p><strong>iPhone / iPad (Safari) :</strong> touchez <strong>Partager</strong> <span aria-hidden="true">⬆︎</span> puis <strong>Sur l’écran d’accueil</strong>, puis <strong>Ajouter</strong>.</p>
+        <p>L’icône MétéoTrace apparaît ensuite avec vos applications. Elle se met à jour toute seule.</p>
+      </details>
+    </section>
+
+    <!-- ============ MÉTÉO ============ -->
+    <section id="view-weather" class="view" aria-label="Météo du parcours">
+      <div id="weatherEmpty" class="empty-state card">
+        <span aria-hidden="true">🌤️</span>
+        <h2>Pas encore de parcours</h2>
+        <p>Importez un fichier GPX dans l’onglet <em>Préparer</em> pour voir la météo kilomètre par kilomètre.</p>
+        <button type="button" class="btn-ghost" data-goto="prep">Importer un GPX</button>
+      </div>
+
+      <section id="summaryBox" class="card route-summary" hidden aria-live="polite"></section>
+
+      <section id="profileWrap" class="card" hidden>
+        <div class="card-head">
+          <h2>Profil &amp; météo</h2>
+          <span class="chip-info" id="profileMeta"></span>
+        </div>
+        <div class="profile-chart-wrap">
+          <svg id="elevationSvg" viewBox="0 0 700 240" role="img" aria-label="Profil altimétrique avec repères météo"></svg>
+          <div id="profileTip" class="profile-tip" hidden></div>
+        </div>
+        <p class="hint">Touchez le profil pour situer le point sur la carte.</p>
+      </section>
+
+      <section id="weatherRefreshPanel" class="refresh-bar" hidden>
+        <span class="dot-live" aria-hidden="true"></span>
+        <span id="lastRefreshLabel">Dernière mise à jour : —</span>
+        <small id="refreshStatus">Actualisation auto. toutes les 15 min</small>
+        <button id="refreshNowBtn" class="btn-ghost small" type="button">↻ Actualiser</button>
+      </section>
+
+      <section id="resultsWrap" class="card" hidden>
+        <div class="card-head">
+          <h2 id="resultsTitle">Prévisions</h2>
+        </div>
+        <div id="resultsBox"></div>
+      </section>
+    </section>
+
+    <!-- ============ CARTE ============ -->
+    <section id="view-map" class="view view-map" aria-label="Carte du parcours">
+      <div id="mapWrap" class="map-shell">
+        <div id="routeMap" role="application" aria-label="Carte du parcours"></div>
+
+        <div class="map-overlay-top">
+          <div class="poi-chips" id="poiFilters" role="group" aria-label="Catégories de services">
+            <label class="chip"><input type="checkbox" value="water" checked><span>💧 Eau</span></label>
+            <label class="chip"><input type="checkbox" value="food" checked><span>🥖 Ravitaillement</span></label>
+            <label class="chip"><input type="checkbox" value="restaurant"><span>🍽️ Cafés &amp; restos</span></label>
+            <label class="chip"><input type="checkbox" value="toilets"><span>🚻 Toilettes</span></label>
+            <label class="chip"><input type="checkbox" value="repair"><span>🔧 Vélo</span></label>
+            <label class="chip"><input type="checkbox" value="lodging"><span>🛏️ Hébergement</span></label>
+            <label class="chip"><input type="checkbox" value="camping"><span>⛺ Camping</span></label>
+            <label class="chip"><input type="checkbox" value="emergency"><span>🚑 Santé</span></label>
+            <label class="chip"><input type="checkbox" value="transport"><span>🚉 Gares</span></label>
+          </div>
+        </div>
+
+        <div class="map-fabs">
+          <select id="mapStyleSelect" class="fab-select" aria-label="Fond de carte">
+            <option value="topo">⛰️ Relief</option>
+            <option value="cycling">🚴 Vélo</option>
+            <option value="standard">🗺️ Plan</option>
+            <option value="satellite">🛰️ Satellite</option>
+            <option value="ign">🇫🇷 IGN</option>
+          </select>
+          <button id="locateBtn" class="fab" type="button" aria-label="Centrer sur ma position" title="Ma position">◎</button>
+          <button id="fitRouteBtn" class="fab" type="button" aria-label="Voir tout le parcours" title="Tout le parcours">⤢</button>
+          <button id="mapFullscreenBtn" class="fab" type="button" aria-pressed="false" aria-label="Plein écran" title="Plein écran">⛶</button>
+        </div>
+
+        <div class="sheet" id="poiSheet">
+          <button class="sheet-handle" id="sheetHandle" type="button" aria-expanded="false" aria-controls="poiSheetBody">
+            <span class="grip" aria-hidden="true"></span>
+            <span id="poiStatus" role="status" aria-live="polite">Choisissez des catégories puis lancez la recherche.</span>
+          </button>
+          <div class="sheet-actions">
+            <label class="mini-field">Rayon
+              <select id="poiRadius">
+                <option value="250">250 m</option>
+                <option value="500">500 m</option>
+                <option value="1000" selected>1 km</option>
+                <option value="2000">2 km</option>
+                <option value="5000">5 km</option>
+              </select>
+            </label>
+            <label class="mini-field">Eau
+              <select id="waterFilter">
+                <option value="all" selected>Tous les points</option>
+                <option value="confirmed">Potable indiquée</option>
+                <option value="unknown">Non renseignée</option>
+                <option value="no">Non potable</option>
+              </select>
+            </label>
+            <button id="poiSearchBtn" class="btn-primary small" type="button">🔎 Rechercher</button>
+          </div>
+          <div id="poiSheetBody" class="sheet-body">
+            <div id="poiResults" class="poi-results"></div>
+          </div>
+        </div>
+      </div>
+      <p class="map-note">Données © contributeurs OpenStreetMap. La potabilité affichée provient d’OSM : vérifiez toujours sur place.</p>
+    </section>
+
+    <!-- ============ GPS ============ -->
+    <section id="view-gps" class="view" aria-label="Suivi GPS">
+      <section id="gpsPanel" class="card gps-panel">
+        <div class="card-head">
+          <h2>Suivi GPS</h2>
+          <span id="gpsState" class="chip-info">GPS arrêté</span>
+        </div>
+        <div class="gps-stats">
+          <div><small>Vitesse</small><strong id="gpsSpeed">— km/h</strong></div>
+          <div><small>Distance</small><strong id="gpsDistance">0,00 km</strong></div>
+          <div><small>Altitude</small><strong id="gpsAltitude">— m</strong></div>
+          <div><small>Écart au tracé</small><strong id="gpsDeviation">—</strong></div>
+          <div><small>Parcouru sur GPX</small><strong id="gpsAlong">—</strong></div>
+          <div><small>Prochain point d’eau</small><strong id="gpsNextWater">—</strong></div>
+        </div>
+        <div class="gps-actions">
+          <button id="gpsStartBtn" class="btn-primary" type="button">▶ Démarrer</button>
+          <button id="gpsPauseBtn" class="btn-ghost" type="button" disabled>Ⅱ Pause</button>
+          <button id="gpsStopBtn" class="btn-ghost" type="button" disabled>■ Arrêter</button>
+        </div>
+        <p id="gpsMessage" class="hint" role="status" aria-live="polite">Le suivi démarre uniquement après votre autorisation. Votre position n’est jamais envoyée à un serveur.</p>
+      </section>
+    </section>
+  </main>
+
+  <nav class="bottom-nav" aria-label="Navigation principale">
+    <button type="button" class="bottom-nav-item is-active" data-view="prep"><span aria-hidden="true">✚</span><small>Préparer</small></button>
+    <button type="button" class="bottom-nav-item" data-view="weather"><span aria-hidden="true">☀</span><small>Météo</small></button>
+    <button type="button" class="bottom-nav-item" data-view="map"><span aria-hidden="true">🗺</span><small>Carte</small></button>
+    <button type="button" class="bottom-nav-item" data-view="gps"><span aria-hidden="true">◎</span><small>GPS</small></button>
+  </nav>
+
+  <footer class="app-copyright">© 2026 S.NOVI@CCNAY · Version 2.1 · Météo Open-Meteo · Cartes OSM, OpenTopoMap, CyclOSM, Esri, IGN</footer>
+
+  <script src="./vendor/leaflet/leaflet.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

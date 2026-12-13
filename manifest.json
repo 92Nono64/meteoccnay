@@ -1,0 +1,32 @@
+{
+  "name": "MétéoTrace CCNAY 2.1",
+  "short_name": "MétéoTrace",
+  "description": "Le compagnon météo des cyclotouristes. Parcours GPX, cartographie et prévisions météo. Accès libre.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eef3f9",
+  "theme_color": "#0b1f3a",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ],
+  "id": "./",
+  "lang": "fr"
+}
